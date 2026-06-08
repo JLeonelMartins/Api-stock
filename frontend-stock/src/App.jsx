@@ -5,7 +5,9 @@ const API_BASE_URL = "http://localhost:8088/api/stock";
 
 function App() {
   const [products, setProducts] = useState([]);
-  const [form, setForm] = useState({
+  const [movements, setMovements] = useState([]);
+
+  const [productForm, setProductForm] = useState({
     name: "",
     description: "",
     barcode: "",
@@ -13,16 +15,34 @@ function App() {
     minimumStock: "",
   });
 
-  const [loading, setLoading] = useState(false);
+  const [movementForm, setMovementForm] = useState({
+    productId: "",
+    movementType: "ENTRADA",
+    quantity: "",
+    reason: "",
+  });
+
+  const [loadingProducts, setLoadingProducts] = useState(false);
+  const [loadingMovements, setLoadingMovements] = useState(false);
   const [message, setMessage] = useState("");
 
   useEffect(() => {
     loadProducts();
+    loadMovements();
   }, []);
+
+  const getErrorMessage = async (response, defaultMessage) => {
+    try {
+      const errorData = await response.json();
+      return errorData.message || defaultMessage;
+    } catch {
+      return defaultMessage;
+    }
+  };
 
   const loadProducts = async () => {
     try {
-      setLoading(true);
+      setLoadingProducts(true);
 
       const response = await fetch(`${API_BASE_URL}/products`);
 
@@ -35,15 +55,43 @@ function App() {
     } catch (error) {
       setMessage(error.message);
     } finally {
-      setLoading(false);
+      setLoadingProducts(false);
     }
   };
 
-  const handleChange = (event) => {
+  const loadMovements = async () => {
+    try {
+      setLoadingMovements(true);
+
+      const response = await fetch(`${API_BASE_URL}/movements`);
+
+      if (!response.ok) {
+        throw new Error("Error al obtener movimientos");
+      }
+
+      const data = await response.json();
+      setMovements(data);
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      setLoadingMovements(false);
+    }
+  };
+
+  const handleProductChange = (event) => {
     const { name, value } = event.target;
 
-    setForm({
-      ...form,
+    setProductForm({
+      ...productForm,
+      [name]: value,
+    });
+  };
+
+  const handleMovementChange = (event) => {
+    const { name, value } = event.target;
+
+    setMovementForm({
+      ...movementForm,
       [name]: value,
     });
   };
@@ -53,11 +101,11 @@ function App() {
 
     try {
       const newProduct = {
-        name: form.name,
-        description: form.description,
-        barcode: form.barcode,
-        price: Number(form.price),
-        minimumStock: Number(form.minimumStock),
+        name: productForm.name,
+        description: productForm.description,
+        barcode: productForm.barcode,
+        price: Number(productForm.price),
+        minimumStock: Number(productForm.minimumStock),
       };
 
       const response = await fetch(`${API_BASE_URL}/products`, {
@@ -69,12 +117,16 @@ function App() {
       });
 
       if (!response.ok) {
-        throw new Error("Error al crear producto");
+        const errorMessage = await getErrorMessage(
+          response,
+          "Error al crear producto"
+        );
+        throw new Error(errorMessage);
       }
 
       setMessage("Producto creado correctamente");
 
-      setForm({
+      setProductForm({
         name: "",
         description: "",
         barcode: "",
@@ -82,7 +134,50 @@ function App() {
         minimumStock: "",
       });
 
-      loadProducts();
+      await loadProducts();
+    } catch (error) {
+      setMessage(error.message);
+    }
+  };
+
+  const createMovement = async (event) => {
+    event.preventDefault();
+
+    try {
+      const newMovement = {
+        productId: Number(movementForm.productId),
+        movementType: movementForm.movementType,
+        quantity: Number(movementForm.quantity),
+        reason: movementForm.reason,
+      };
+
+      const response = await fetch(`${API_BASE_URL}/movements`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(newMovement),
+      });
+
+      if (!response.ok) {
+        const errorMessage = await getErrorMessage(
+          response,
+          "Error al registrar movimiento"
+        );
+        throw new Error(errorMessage);
+      }
+
+      setMessage("Movimiento registrado correctamente");
+
+      setMovementForm({
+        productId: "",
+        movementType: "ENTRADA",
+        quantity: "",
+        reason: "",
+      });
+
+      await loadProducts();
+      await loadMovements();
     } catch (error) {
       setMessage(error.message);
     }
@@ -93,6 +188,8 @@ function App() {
       <h1>Sistema de Stock</h1>
       <p className="subtitle">Almacén - Gestión básica de productos</p>
 
+      {message && <p className="global-message">{message}</p>}
+
       <section className="card">
         <h2>Crear producto</h2>
 
@@ -101,8 +198,8 @@ function App() {
             type="text"
             name="name"
             placeholder="Nombre del producto"
-            value={form.name}
-            onChange={handleChange}
+            value={productForm.name}
+            onChange={handleProductChange}
             required
           />
 
@@ -110,24 +207,24 @@ function App() {
             type="text"
             name="description"
             placeholder="Descripción"
-            value={form.description}
-            onChange={handleChange}
+            value={productForm.description}
+            onChange={handleProductChange}
           />
 
           <input
             type="text"
             name="barcode"
             placeholder="Código de barras"
-            value={form.barcode}
-            onChange={handleChange}
+            value={productForm.barcode}
+            onChange={handleProductChange}
           />
 
           <input
             type="number"
             name="price"
             placeholder="Precio"
-            value={form.price}
-            onChange={handleChange}
+            value={productForm.price}
+            onChange={handleProductChange}
             required
           />
 
@@ -135,15 +232,13 @@ function App() {
             type="number"
             name="minimumStock"
             placeholder="Stock mínimo"
-            value={form.minimumStock}
-            onChange={handleChange}
+            value={productForm.minimumStock}
+            onChange={handleProductChange}
             required
           />
 
           <button type="submit">Guardar producto</button>
         </form>
-
-        {message && <p className="message">{message}</p>}
       </section>
 
       <section className="card">
@@ -152,7 +247,7 @@ function App() {
           <button onClick={loadProducts}>Actualizar</button>
         </div>
 
-        {loading ? (
+        {loadingProducts ? (
           <p>Cargando productos...</p>
         ) : (
           <table>
@@ -178,6 +273,100 @@ function App() {
                   <td>{product.currentStock}</td>
                   <td>{product.minimumStock}</td>
                   <td>{product.active ? "Sí" : "No"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      <section className="card">
+        <h2>Registrar movimiento</h2>
+
+        <form onSubmit={createMovement} className="movement-form">
+          <select
+            name="productId"
+            value={movementForm.productId}
+            onChange={handleMovementChange}
+            required
+          >
+            <option value="">Seleccionar producto</option>
+
+            {products.map((product) => (
+              <option key={product.id} value={product.id}>
+                {product.name} - Stock actual: {product.currentStock}
+              </option>
+            ))}
+          </select>
+
+          <select
+            name="movementType"
+            value={movementForm.movementType}
+            onChange={handleMovementChange}
+            required
+          >
+            <option value="ENTRADA">ENTRADA</option>
+            <option value="SALIDA">SALIDA</option>
+            <option value="AJUSTE">AJUSTE</option>
+          </select>
+
+          <input
+            type="number"
+            name="quantity"
+            placeholder="Cantidad"
+            value={movementForm.quantity}
+            onChange={handleMovementChange}
+            required
+          />
+
+          <input
+            type="text"
+            name="reason"
+            placeholder="Motivo"
+            value={movementForm.reason}
+            onChange={handleMovementChange}
+          />
+
+          <button type="submit">Registrar movimiento</button>
+        </form>
+      </section>
+
+      <section className="card">
+        <div className="section-header">
+          <h2>Historial de movimientos</h2>
+          <button onClick={loadMovements}>Actualizar</button>
+        </div>
+
+        {loadingMovements ? (
+          <p>Cargando movimientos...</p>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Producto</th>
+                <th>Tipo</th>
+                <th>Cantidad</th>
+                <th>Stock posterior</th>
+                <th>Motivo</th>
+                <th>Fecha</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {movements.map((movement) => (
+                <tr key={movement.id}>
+                  <td>{movement.id}</td>
+                  <td>{movement.productName}</td>
+                  <td>{movement.movementType}</td>
+                  <td>{movement.quantity}</td>
+                  <td>{movement.stockAfterMovement}</td>
+                  <td>{movement.reason}</td>
+                  <td>
+                    {movement.createdAt
+                      ? new Date(movement.createdAt).toLocaleString()
+                      : ""}
+                  </td>
                 </tr>
               ))}
             </tbody>
