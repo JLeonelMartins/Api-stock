@@ -1,6 +1,7 @@
 package com.martins.jonathan.stock_service.product.controller;
 
-
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.martins.jonathan.stock_service.product.dto.ProductRequestDTO;
 import com.martins.jonathan.stock_service.product.dto.ProductResponseDTO;
 import com.martins.jonathan.stock_service.product.service.IProductService;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+@Tag(name = "Productos", description = "Operaciones para gestionar productos del almacén")
 @RestController
 @RequestMapping("/products")
 public class ProductController {
@@ -24,6 +26,10 @@ public class ProductController {
         this.productService = productService;
     }
 
+    @Operation(
+            summary = "Crear producto",
+            description = "Registra un nuevo producto en el sistema de stock"
+    )
     @PostMapping
     public ResponseEntity<ProductResponseDTO> createProduct(@Valid @RequestBody ProductRequestDTO request) {
         ProductResponseDTO response = productService.createProduct(request);
