@@ -1,0 +1,73 @@
+services:
+  mysql-db:
+    image: mysql:8.4
+    container_name: mysql-db
+    restart: always
+    environment:
+      MYSQL_DATABASE: api_stock
+      MYSQL_ROOT_PASSWORD: root
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - stock-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  eureka-sv:
+    image: martinsjonathan/almacen-eureka-sv:1.0.0
+    container_name: eureka-sv
+    restart: always
+    networks:
+      - stock-network
+
+  api-gateway:
+    image: martinsjonathan/almacen-api-gateway:1.0.0
+    container_name: api-gateway
+    restart: always
+    ports:
+      - "8088:8088"
+    environment:
+      EUREKA_URL: http://eureka-sv:8761/eureka/
+    depends_on:
+      - eureka-sv
+    networks:
+      - stock-network
+
+  stock-service:
+    image: martinsjonathan/almacen-stock-service:1.0.0
+    container_name: stock-service
+    restart: always
+    environment:
+      EUREKA_URL: http://eureka-sv:8761/eureka/
+      DB_URL: jdbc:mysql://mysql-db:3306/api_stock?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+      DB_USER: root
+      DB_PASSWORD: root
+      DB_PLATFORM: org.hibernate.dialect.MySQLDialect
+    depends_on:
+      mysql-db:
+        condition: service_healthy
+      eureka-sv:
+        condition: service_started
+    networks:
+      - stock-network
+
+  frontend-stock:
+    image: martinsjonathan/almacen-frontend-stock:1.0.0
+    container_name: frontend-stock
+    restart: always
+    ports:
+      - "5173:80"
+    depends_on:
+      - api-gateway
+    networks:
+      - stock-network
+
+volumes:
+  mysql_data:
+
+networks:
+  stock-network:
+    driver: bridge
